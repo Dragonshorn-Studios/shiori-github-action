@@ -256,7 +256,7 @@ export const DOCTOR_HOSTS = [
     cloud: false,
     statusKnown: true,
     legacyPlugin: null,
-    installEffect: 'Managed checkout + Agent Skills links in `~/.agents/skills` only â€” does not copy into `~/.vibe/skills`',
+    installEffect: 'Managed checkout + Agent Skills links in `~/.agents/skills` only — does not copy into `~/.vibe/skills`',
     projectUse: 'Automatic through `.vibe/skills` in the repository; local Vibe also reads `~/.agents/skills`',
     nativeSetup: '`--install vibe` uses the same managed checkout and global `~/.agents/skills` links. It does not write `~/.vibe/skills`.',
     recipe: 'Vibe:     select --install vibe to use the same managed checkout and global Agent Skills links.',
