@@ -16,6 +16,14 @@ export const SKILL_DESTINATIONS = {
     tempPrefix: '.shiori-link-',
     display: '~/.agents/skills'
   },
+  antigravity: {
+    id: 'antigravity',
+    homePath: '.gemini/config/skills',
+    envName: 'SHIORI_ANTIGRAVITY_SKILLS_HOME',
+    managedFile: 'managed-antigravity-skills',
+    tempPrefix: '.shiori-link-',
+    display: '~/.gemini/config/skills'
+  },
   claude: {
     id: 'claude',
     homePath: '.claude/skills',
@@ -95,6 +103,26 @@ export const DOCTOR_HOSTS = [
     nativeSetup: '`--install claude` links skills through `~/.claude/skills` and writes MCP via `claude mcp add -s user`. The plugin marketplace remains a separate channel (`/plugin marketplace add ${repository}`), not owned by the doctor.',
     recipe: 'Claude:   --install claude links skills through ~/.claude/skills and writes MCP config. Plugin marketplace is a separate channel.',
     psRecipe: 'Claude:   -Install claude links skills through ~/.claude/skills and writes MCP config. Plugin marketplace is a separate channel.'
+  },
+  {
+    id: 'antigravity',
+    aliases: ['agy'],
+    statusName: 'Antigravity',
+    guideName: 'antigravity',
+    nativeName: 'Google Antigravity',
+    detectCommand: 'agy',
+    detectHome: ['.gemini/antigravity-cli'],
+    detectFiles: [],
+    skillsDest: 'antigravity',
+    installable: true,
+    skipWindows: false,
+    cloud: false,
+    statusKnown: true,
+    installEffect: 'Managed checkout + Agent Skills links in `~/.gemini/config/skills`',
+    projectUse: 'Automatic through `.agents/skills` in the project',
+    nativeSetup: '`--install antigravity` (alias `agy`) links skills into the personal Antigravity skills directory. For an isolated profile, set `SHIORI_ANTIGRAVITY_SKILLS_HOME` to its `config/skills` directory for install and update.',
+    recipe: 'Antigravity: --install antigravity links skills through ~/.gemini/config/skills.',
+    psRecipe: 'Antigravity: -Install antigravity links skills through ~/.gemini/config/skills.'
   },
   {
     id: 'glm',
@@ -228,7 +256,7 @@ export const DOCTOR_HOSTS = [
     cloud: false,
     statusKnown: true,
     legacyPlugin: null,
-    installEffect: 'Managed checkout + Agent Skills links in `~/.agents/skills` only — does not copy into `~/.vibe/skills`',
+    installEffect: 'Managed checkout + Agent Skills links in `~/.agents/skills` only â€” does not copy into `~/.vibe/skills`',
     projectUse: 'Automatic through `.vibe/skills` in the repository; local Vibe also reads `~/.agents/skills`',
     nativeSetup: '`--install vibe` uses the same managed checkout and global `~/.agents/skills` links. It does not write `~/.vibe/skills`.',
     recipe: 'Vibe:     select --install vibe to use the same managed checkout and global Agent Skills links.',
@@ -282,7 +310,7 @@ export const DOCTOR_HOSTS = [
   }
 ];
 
-const CLI_HOST_ORDER = ['opencode', 'mcode', 'vibe', 'codex', 'claude', 'cursor', 'devin', 'zed', 'glm'];
+const CLI_HOST_ORDER = ['opencode', 'mcode', 'vibe', 'codex', 'claude', 'cursor', 'devin', 'zed', 'glm', 'antigravity'];
 
 export function installableDoctorHosts() {
   return DOCTOR_HOSTS.filter(host => host.installable);
@@ -374,7 +402,7 @@ function shellStatusSkillsCases() {
     groups.set(host.skillsDest, list);
   }
   return [...groups.entries()].map(([dest, patterns]) => {
-    const check = dest === 'claude' ? 'claude_skills_installed' : 'shared_skills_installed';
+    const check = dest === 'agents' ? 'shared_skills_installed' : `${dest}_skills_installed`;
     return `    ${patterns.join('|')})\n      ${check} && parts='managed Agent Skills'\n      ;;`;
   }).join('\n');
 }
@@ -488,7 +516,7 @@ function psStatusSkillsSwitch() {
     groups.set(host.skillsDest, list);
   }
   return [...groups.entries()].map(([dest, ids]) => {
-    const check = dest === 'claude' ? 'Test-ClaudeSkillsInstalled' : 'Test-SharedSkillsInstalled';
+    const check = dest === 'agents' ? 'Test-SharedSkillsInstalled' : `Test-${dest[0].toUpperCase()}${dest.slice(1)}SkillsInstalled`;
     return `        { $_ -in @(${ids.join(', ')}) } {\n            if (${check}) { $Parts += 'managed Agent Skills' }\n        }`;
   }).join('\n');
 }
@@ -760,9 +788,11 @@ checkout=\"\${SHIORI_CHECKOUT:-$HOME/.local/share/shiori/shiori-brain}\"
 state_root=\"\${SHIORI_STATE_HOME:-$HOME/.local/state/shiori}\"
 skills_root=\"\${SHIORI_SKILLS_HOME:-$HOME/.agents/skills}\"
 claude_skills_root=\"\${SHIORI_CLAUDE_SKILLS_HOME:-$HOME/.claude/skills}\"
+antigravity_skills_root=\"\${SHIORI_ANTIGRAVITY_SKILLS_HOME:-$HOME/.gemini/config/skills}\"
 installed_hosts_file=\"$state_root/installed-hosts\"
 managed_skills_file=\"$state_root/managed-skills\"
 managed_claude_skills_file=\"$state_root/managed-claude-skills\"
+managed_antigravity_skills_file=\"$state_root/managed-antigravity-skills\"
 skill_link_temp_prefix='.shiori-link-'
 checkout_changed='false'
 skills_changed='false'
@@ -1142,6 +1172,7 @@ ${allDoctorHostIds().map(id => `  if host_detected ${id}; then detected_list=\"$
 print_quiet_destinations() {
   agents_hosts=''
   claude_hosts=''
+  antigravity_hosts=''
   for selected_target in $selected_targets; do
     case $selected_target in
 ${shellSkillDestHostCases()}
@@ -1149,8 +1180,10 @@ ${shellSkillDestHostCases()}
   done
   agents_hosts=\${agents_hosts# }
   claude_hosts=\${claude_hosts# }
+  antigravity_hosts=\${antigravity_hosts# }
   [ -z \"$agents_hosts\" ] || printf '%s: skills -> ${SKILL_DESTINATIONS.agents.display}\\n' \"$(comma_hosts $agents_hosts)\"
   [ -z \"$claude_hosts\" ] || printf '%s: skills -> ${SKILL_DESTINATIONS.claude.display}\\n' \"$(comma_hosts $claude_hosts)\"
+  [ -z \"$antigravity_hosts\" ] || printf '%s: skills -> ${SKILL_DESTINATIONS.antigravity.display}\\n' \"$(comma_hosts $antigravity_hosts)\"
   if [ \"$mcp_ran\" = true ]; then
     for selected_target in $selected_targets; do
       case $selected_target in
@@ -1295,6 +1328,10 @@ claude_skills_installed() {
   skills_dest_installed \"$claude_skills_root\" \"$managed_claude_skills_file\"
 }
 
+antigravity_skills_installed() {
+  skills_dest_installed \"$antigravity_skills_root\" \"$managed_antigravity_skills_file\"
+}
+
 mcp_configured() {
   case $1 in
     cursor) mcp_files='.cursor/mcp.json' ;;
@@ -1356,6 +1393,7 @@ if [ -n \"$operation\" ]; then
   IFS=', '
   agents_skills_selected='false'
   claude_skills_selected='false'
+  antigravity_skills_selected='false'
   mcp_selected='false'
   warn_codex_plugin='false'
   warn_claude_plugin='false'
@@ -1386,9 +1424,9 @@ ${shellMcpCases()}
       claude|claude-code) warn_claude_plugin='true' ;;
     esac
   done
-  if [ \"$agents_skills_selected\" = true ] || [ \"$claude_skills_selected\" = true ] || [ \"$mcp_selected\" = true ]; then
+  if [ \"$agents_skills_selected\" = true ] || [ \"$claude_skills_selected\" = true ] || [ \"$antigravity_skills_selected\" = true ] || [ \"$mcp_selected\" = true ]; then
     [ \"$operation\" != update ] || [ -d \"$checkout/.git\" ] || [ \"$mcp_selected\" = true ] || { printf 'No managed checkout exists to update: %s\\n' \"$checkout\" >&2; exit 2; }
-    if [ \"$agents_skills_selected\" = true ] || [ \"$claude_skills_selected\" = true ]; then
+    if [ \"$agents_skills_selected\" = true ] || [ \"$claude_skills_selected\" = true ] || [ \"$antigravity_skills_selected\" = true ]; then
       [ \"$operation\" != update ] || [ -d \"$checkout/.git\" ] || { printf 'No managed checkout exists to update: %s\\n' \"$checkout\" >&2; exit 2; }
       ensure_checkout
     fi
@@ -1396,6 +1434,9 @@ ${shellMcpCases()}
   if [ \"$agents_skills_selected\" = true ]; then
     sync_shared_skills
     [ \"$warn_codex_plugin\" = true ] && warn_legacy_codex_plugin
+  fi
+  if [ \"$antigravity_skills_selected\" = true ]; then
+    sync_skills_dest \"$antigravity_skills_root\" \"$managed_antigravity_skills_file\"
   fi
   if [ \"$claude_skills_selected\" = true ]; then
     sync_claude_skills
@@ -1431,6 +1472,7 @@ function renderPowerShellDoctor(repository, marketplace, archiveUrl) {
   const names = installableNamesList();
   const agentsList = psSkillsDestList('agents');
   const claudeList = psSkillsDestList('claude');
+  const antigravityList = psSkillsDestList('antigravity');
   const mcpList = psMcpList();
   const lines = doctorPipeOneLiners(repository);
   return `# Generated by Shiori. Safe to run from a checkout or through irm | iex.
@@ -1450,9 +1492,11 @@ $ManagedCheckout = if ($env:SHIORI_CHECKOUT) { $env:SHIORI_CHECKOUT } else { Joi
 $StateRoot = if ($env:SHIORI_STATE_HOME) { $env:SHIORI_STATE_HOME } else { Join-Path $HOME '.local/state/shiori' }
 $SkillsRoot = if ($env:SHIORI_SKILLS_HOME) { $env:SHIORI_SKILLS_HOME } else { Join-Path $HOME '.agents/skills' }
 $ClaudeSkillsRoot = if ($env:SHIORI_CLAUDE_SKILLS_HOME) { $env:SHIORI_CLAUDE_SKILLS_HOME } else { Join-Path $HOME '.claude/skills' }
+$AntigravitySkillsRoot = if ($env:SHIORI_ANTIGRAVITY_SKILLS_HOME) { $env:SHIORI_ANTIGRAVITY_SKILLS_HOME } else { Join-Path $HOME '.gemini/config/skills' }
 $InstalledHostsFile = Join-Path $StateRoot 'installed-hosts'
 $ManagedSkillsFile = Join-Path $StateRoot 'managed-skills'
 $ManagedClaudeSkillsFile = Join-Path $StateRoot 'managed-claude-skills'
+$ManagedAntigravitySkillsFile = Join-Path $StateRoot 'managed-antigravity-skills'
 $SkillLinkTempPrefix = '.shiori-link-'
 $script:CheckoutChanged = $false
 $script:SkillsChanged = $false
@@ -1728,6 +1772,10 @@ function Test-ClaudeSkillsInstalled {
     return Test-SkillsDestInstalled $ClaudeSkillsRoot $ManagedClaudeSkillsFile
 }
 
+function Test-AntigravitySkillsInstalled {
+    return Test-SkillsDestInstalled $AntigravitySkillsRoot $ManagedAntigravitySkillsFile
+}
+
 function Get-CanonicalHost {
     param([string]$Name)
     switch ($Name) {
@@ -1940,8 +1988,10 @@ function Write-QuietReport {
     Write-Output \"detected: $DetectedText\"
     $AgentsHosts = @($Selected | Where-Object { $_ -in @(${agentsList}) })
     $ClaudeHosts = @($Selected | Where-Object { $_ -in @(${claudeList}) })
+    $AntigravityHosts = @($Selected | Where-Object { $_ -in @(${antigravityList}) })
     if ($AgentsHosts.Count -gt 0) { Write-Output (\"$($AgentsHosts -join ', '): skills -> ${SKILL_DESTINATIONS.agents.display}\") }
     if ($ClaudeHosts.Count -gt 0) { Write-Output (\"$($ClaudeHosts -join ', '): skills -> ${SKILL_DESTINATIONS.claude.display}\") }
+    if ($AntigravityHosts.Count -gt 0) { Write-Output (\"$($AntigravityHosts -join ', '): skills -> ${SKILL_DESTINATIONS.antigravity.display}\") }
     if ($script:McpRan) {
         foreach ($Target in $Selected) {
             switch ($Target) {
@@ -2032,14 +2082,18 @@ if ($Operation) {
     }
     $AgentsSkillsSelected = @($Targets | Where-Object { $_ -in @(${agentsList}) }).Count -gt 0
     $ClaudeSkillsSelected = @($Targets | Where-Object { $_ -in @(${claudeList}) }).Count -gt 0
+    $AntigravitySkillsSelected = @($Targets | Where-Object { $_ -in @(${antigravityList}) }).Count -gt 0
     $McpTargets = @($Targets | Where-Object { $_ -in @(${mcpList}) })
-    if ($AgentsSkillsSelected -or $ClaudeSkillsSelected) {
+    if ($AgentsSkillsSelected -or $ClaudeSkillsSelected -or $AntigravitySkillsSelected) {
         if ($Operation -eq 'update' -and -not (Test-Path -LiteralPath (Join-Path $ManagedCheckout '.git'))) { throw \"No managed checkout exists to update: $ManagedCheckout\" }
         Update-ManagedCheckout
     }
     if ($AgentsSkillsSelected) {
         Sync-SharedSkills
         if ($Targets -contains 'codex') { Write-LegacyCodexPluginWarning }
+    }
+    if ($AntigravitySkillsSelected) {
+        Sync-SkillsDest -DestRoot $AntigravitySkillsRoot -ManagedFile $ManagedAntigravitySkillsFile
     }
     if ($ClaudeSkillsSelected) {
         Sync-ClaudeSkills
